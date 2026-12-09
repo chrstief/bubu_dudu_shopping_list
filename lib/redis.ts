@@ -15,7 +15,7 @@ export function getShoppingList() {
   if (hasUnknownDeployment) throw new Error(previewListError);
 
   if (isVercelPreview) {
-    const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
+    const url = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL)?.trim();
     const token = process.env.PREVIEW_UPSTASH_REDIS_REST_TOKEN?.trim();
     if (!url || !token) throw new Error(previewListError);
 

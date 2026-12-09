@@ -79,7 +79,11 @@ PR previews share the `shoppingList:preview` set in the same Upstash database. A
 
    In the second command, keep the leading `>` before the token. Use the generated token as the preview REST token. With that token, confirm a read from `shoppingList:preview` succeeds and a read from `shoppingList` returns a permission error. See [Upstash's ACL documentation](https://upstash.com/docs/redis/commands/server/acl-setuser).
 
-2. In Vercel, scope `UPSTASH_REDIS_REST_URL` to both **Production** and **Preview**. Set `PREVIEW_UPSTASH_REDIS_REST_TOKEN` to the restricted token as a sensitive variable scoped to **Preview** only. Remove the **Preview** scope from `UPSTASH_REDIS_REST_TOKEN`, keeping its **Production** scope. Keep any existing local development configuration. Enable Vercel's system environment variables so the app receives `VERCEL_ENV`.
+2. In Vercel, scope the existing `KV_REST_API_URL` to **Production** and **Preview**. Keep `KV_REST_API_TOKEN` scoped to **Production** and any existing **Development** scope. Keep `KV_REST_API_READ_ONLY_TOKEN` and `KV_URL` out of **Preview**. Set `PREVIEW_UPSTASH_REDIS_REST_TOKEN` to the restricted token as a sensitive variable scoped to **Preview** only. Enable Vercel's system environment variables so the app receives `VERCEL_ENV`.
+
+   If a Marketplace integration manages the variables together, remove the **Preview** scope from the storage resource's project connection. Add `KV_REST_API_URL` manually as a **Preview**-only variable with the same REST URL. See [Vercel's connection scope settings](https://vercel.com/docs/marketplace-storage#change-or-disconnect-the-scope).
+
+   Projects that already use `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` can apply the same URL and production token scopes to those names.
 
 3. Redeploy a PR preview after saving the variables. Add two uniquely named items and reload the preview to verify they persisted. Check one off and remove the other, reloading after each operation. Checking off an item is the app's remove action. Verify after each operation that the production list is unchanged. With no preview token, a new preview deployment should show “Preview shopping list unavailable.”
 
