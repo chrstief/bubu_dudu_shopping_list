@@ -6,6 +6,7 @@ import {
   useState,
   useTransition,
 } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { addItem, removeItem } from "./actions";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -21,15 +22,13 @@ function enableNativeSwitch(input: HTMLInputElement | null) {
 }
 
 function ShoppingListButton({
-  className,
   onNativeTap,
   ...props
 }: Pick<ComponentProps<typeof Button>, "children" | "type" | "onClick" | "variant"> & {
-  className?: string;
   onNativeTap?: () => void;
 }) {
   return (
-    <div className={`group relative ${className ?? ""}`}>
+    <div className="group relative">
       <Button
         {...props}
         size="xl"
@@ -57,6 +56,7 @@ export function Items({ items }: { items: string[] }) {
   const [actionError, setActionError] = useState<string>();
   const [placeholderEmoji, setPlaceholderEmoji] = useState(foodEmojis[0]);
   const { confetti } = useEmojiParticles();
+  const reduceMotion = useReducedMotion();
   const [, startTransition] = useTransition();
   const [optimisticItems, updateOptimisticItems] = useOptimistic(
     items,
@@ -146,18 +146,32 @@ export function Items({ items }: { items: string[] }) {
       </form>
       {actionError && <p role="alert">{actionError}</p>}
       <div className="flex gap-5 flex-wrap">
-        {optimisticItems.map((item) => (
-          <ShoppingListButton
-            key={item}
-            type="button"
-            className="grow"
-            variant="neutral"
-            onClick={() => handleRemove(item)}
-            onNativeTap={() => handleRemove(item)}
-          >
-            {item}
-          </ShoppingListButton>
-        ))}
+        {/* Keep exiting items in the flex flow while they fade so neighboring tap targets stay in place. */}
+        <AnimatePresence initial={false}>
+          {optimisticItems.map((item) => (
+            <motion.div
+              key={item}
+              className="grow"
+              initial={{ opacity: 0, y: reduceMotion ? 0 : 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{
+                opacity: 0,
+                y: reduceMotion ? 0 : -4,
+                transition: { duration: 0.12, ease: "easeIn" },
+              }}
+              transition={{ duration: 0.16, ease: "easeOut" }}
+            >
+              <ShoppingListButton
+                type="button"
+                variant="neutral"
+                onClick={() => handleRemove(item)}
+                onNativeTap={() => handleRemove(item)}
+              >
+                {item}
+              </ShoppingListButton>
+            </motion.div>
+          ))}
+        </AnimatePresence>
       </div>
     </>
   );
