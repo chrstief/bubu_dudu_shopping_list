@@ -1,5 +1,5 @@
 "use server";
-import { getShoppingList, previewListError, showPreviewListErrors } from "@/lib/redis";
+import { getPreviewListError, getShoppingList, showPreviewListErrors } from "@/lib/redis";
 import { isValidNormalizedItem, normalizeItemInput } from "@/lib/itemValidation";
 import { revalidatePath } from "next/cache";
 
@@ -12,7 +12,7 @@ async function updateItem(item: string, operation: "sadd" | "srem") {
     await redis[operation](key, normalizedItem);
   } catch (error) {
     if (!showPreviewListErrors) throw error;
-    return { error: previewListError };
+    return { error: getPreviewListError(error) };
   }
 
   revalidatePath("/");
