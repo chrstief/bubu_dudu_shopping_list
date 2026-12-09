@@ -1,22 +1,29 @@
 "use server";
-import { redis } from "@/lib/redis";
+import { getShoppingList, previewListError, showPreviewListErrors } from "@/lib/redis";
 import { isValidNormalizedItem, normalizeItemInput } from "@/lib/itemValidation";
 import { revalidatePath } from "next/cache";
 
-export async function addItem(item: string) {
+async function updateItem(item: string, operation: "sadd" | "srem") {
   const normalizedItem = normalizeItemInput(item);
   if (!isValidNormalizedItem(normalizedItem)) return;
 
-  await redis.sadd("shoppingList", normalizedItem);
+  try {
+    const { redis, key } = getShoppingList();
+    await redis[operation](key, normalizedItem);
+  } catch (error) {
+    if (!showPreviewListErrors) throw error;
+    return { error: previewListError };
+  }
+
   revalidatePath("/");
 }
 
-export async function removeItem(item: string) {
-  const normalizedItem = normalizeItemInput(item);
-  if (!isValidNormalizedItem(normalizedItem)) return;
+export async function addItem(item: string) {
+  return updateItem(item, "sadd");
+}
 
-  await redis.srem("shoppingList", normalizedItem);
-  revalidatePath("/");
+export async function removeItem(item: string) {
+  return updateItem(item, "srem");
 }
 
 export async function refetchItems() {

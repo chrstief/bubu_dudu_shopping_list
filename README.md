@@ -56,12 +56,31 @@ npm run dev
 - `app/items.tsx`: client component with optimistic updates and item actions
 - `app/actions.ts`: server actions for add/remove/revalidate
 - `app/Polling.tsx`: periodic revalidation (5s)
-- `lib/redis.ts`: Redis client initialization
+- `lib/redis.ts`: Redis client and list key selection
 - `app/foodEmojis.ts`: static emoji data for placeholder rotation
 
 ## Data Model
 
-The shopping list is stored as a Redis set under key `shoppingList`:
+The production shopping list is stored as a Redis set under key `shoppingList`:
 
 - Duplicates are prevented by set semantics
 - Items are sorted alphabetically in the UI before render
+
+## Vercel PR Previews
+
+PR previews share the `shoppingList:preview` set in the same Upstash database. An absent set is an empty list in Redis. Redis creates the set on the first add and deletes it when the last item is removed.
+
+1. In the Upstash console CLI, create a Redis user and a token restricted to the preview key. Replace `GENERATED_TOKEN` with the value returned by `ACL GENTOKEN`:
+
+   ```text
+   ACL GENTOKEN vercel-preview
+   ACL SETUSER vercel-preview reset on >GENERATED_TOKEN ~shoppingList:preview +smembers +sadd +srem
+   ```
+
+   In the second command, keep the leading `>` before the token. Use the generated token as the preview REST token. With that token, confirm a read from `shoppingList:preview` succeeds and a read from `shoppingList` returns a permission error. See [Upstash's ACL documentation](https://upstash.com/docs/redis/commands/server/acl-setuser).
+
+2. In Vercel, set `PREVIEW_UPSTASH_REDIS_REST_URL` to the database's REST URL and `PREVIEW_UPSTASH_REDIS_REST_TOKEN` to the restricted token. Scope both to **Preview**. Remove the Preview scope from the existing `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`; keep their **Production** scope and any existing local development configuration. Enable Vercel's system environment variables so the app receives `VERCEL_ENV`.
+
+3. Redeploy a PR preview after saving the variables. Add two uniquely named items and reload the preview to verify they persisted. Check one off and remove the other, reloading after each operation. Checking off an item is the app's remove action. Verify after each operation that the production list is unchanged. With no preview token, a new preview deployment should show “Preview shopping list unavailable.”
+
+Production-mode builds require `VERCEL_ENV` to be `production` or `preview` before the app will use Redis. For a local `next build` / `next start` run, set it for both commands and use test credentials for that environment.

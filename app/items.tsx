@@ -54,6 +54,7 @@ function ShoppingListButton({
 
 export function Items({ items }: { items: string[] }) {
   const [inputValue, setInputValue] = useState("");
+  const [actionError, setActionError] = useState<string>();
   const [placeholderEmoji, setPlaceholderEmoji] = useState(foodEmojis[0]);
   const { confetti } = useEmojiParticles();
   const [, startTransition] = useTransition();
@@ -95,9 +96,11 @@ export function Items({ items }: { items: string[] }) {
     }
 
     setInputValue("");
-    startTransition(() => {
+    setActionError(undefined);
+    startTransition(async () => {
       updateOptimisticItems({ payload: normalizedInput, type: "add" });
-      addItem(normalizedInput);
+      const result = await addItem(normalizedInput);
+      if (result?.error) setActionError(result.error);
     });
   }
 
@@ -110,9 +113,11 @@ export function Items({ items }: { items: string[] }) {
       confetti(["✅", "🎉", "🤝", "💚", "👍"]);
     }
 
-    startTransition(() => {
+    setActionError(undefined);
+    startTransition(async () => {
       updateOptimisticItems({ payload: item, type: "delete" });
-      removeItem(item);
+      const result = await removeItem(item);
+      if (result?.error) setActionError(result.error);
     });
   }
 
@@ -139,6 +144,7 @@ export function Items({ items }: { items: string[] }) {
           Add to cart
         </ShoppingListButton>
       </form>
+      {actionError && <p role="alert">{actionError}</p>}
       <div className="flex gap-5 flex-wrap">
         {optimisticItems.map((item) => (
           <ShoppingListButton
