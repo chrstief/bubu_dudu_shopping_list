@@ -1,18 +1,38 @@
 "use client";
 import {
   type ComponentProps,
+  type MouseEvent,
   useEffect,
   useOptimistic,
   useState,
   useTransition,
 } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import { addItem, removeItem } from "./actions";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { foodEmojis, getRandomFoodEmoji } from "./foodEmojis";
 import { isValidNormalizedItem, normalizeItemInput } from "@/lib/itemValidation";
 import { useEmojiParticles } from "@/components/emoji-particles/emoji-particles";
+
+function preventAmbiguousItemClick(event: MouseEvent<HTMLDivElement>) {
+  if (event.detail === 0 || !(event.target instanceof Element)) return;
+
+  const clickedItem = event.target.closest("[data-shopping-list-item]");
+  if (!clickedItem) return;
+
+  const { currentTarget, clientX, clientY } = event;
+  const hitsAnotherItem = document.elementsFromPoint(clientX, clientY).some((element) => {
+    const item = element.closest("[data-shopping-list-item]");
+    return item?.parentElement === currentTarget && item !== clickedItem;
+  });
+
+  // Buttons can cross or move under a tap before it ends during a reflow.
+  if (hitsAnotherItem) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}
 
 function enableNativeSwitch(input: HTMLInputElement | null) {
   if (input && "switch" in input && navigator.maxTouchPoints > 0) {
@@ -56,7 +76,6 @@ export function Items({ items }: { items: string[] }) {
   const [actionError, setActionError] = useState<string>();
   const [placeholderEmoji, setPlaceholderEmoji] = useState(foodEmojis[0]);
   const { confetti } = useEmojiParticles();
-  const reduceMotion = useReducedMotion();
   const [, startTransition] = useTransition();
   const [optimisticItems, updateOptimisticItems] = useOptimistic(
     items,
@@ -145,33 +164,26 @@ export function Items({ items }: { items: string[] }) {
         </ShoppingListButton>
       </form>
       {actionError && <p role="alert">{actionError}</p>}
-      <div className="flex gap-5 flex-wrap">
-        {/* Keep exiting items in the flex flow while they fade so neighboring tap targets stay in place. */}
-        <AnimatePresence initial={false}>
-          {optimisticItems.map((item) => (
-            <motion.div
-              key={item}
-              className="grow"
-              initial={{ opacity: 0, y: reduceMotion ? 0 : 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{
-                opacity: 0,
-                y: reduceMotion ? 0 : -4,
-                transition: { duration: 0.12, ease: "easeIn" },
-              }}
-              transition={{ duration: 0.16, ease: "easeOut" }}
+      <div className="flex gap-5 flex-wrap" onClickCapture={preventAmbiguousItemClick}>
+        {optimisticItems.map((item) => (
+          <motion.div
+            key={item}
+            className="grow"
+            data-shopping-list-item
+            layout="position"
+            layoutDependency={optimisticItems}
+            transition={{ layout: { duration: 0.22, ease: "easeOut" } }}
+          >
+            <ShoppingListButton
+              type="button"
+              variant="neutral"
+              onClick={() => handleRemove(item)}
+              onNativeTap={() => handleRemove(item)}
             >
-              <ShoppingListButton
-                type="button"
-                variant="neutral"
-                onClick={() => handleRemove(item)}
-                onNativeTap={() => handleRemove(item)}
-              >
-                {item}
-              </ShoppingListButton>
-            </motion.div>
-          ))}
-        </AnimatePresence>
+              {item}
+            </ShoppingListButton>
+          </motion.div>
+        ))}
       </div>
     </>
   );
