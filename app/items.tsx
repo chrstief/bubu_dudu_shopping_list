@@ -7,13 +7,17 @@ import {
   useState,
   useTransition,
 } from "react";
-import { motion } from "motion/react";
+import { motion, type Transition } from "motion/react";
 import { addItem, removeItem } from "./actions";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { foodEmojis, getRandomFoodEmoji } from "./foodEmojis";
 import { isValidNormalizedItem, normalizeItemInput } from "@/lib/itemValidation";
 import { useEmojiParticles } from "@/components/emoji-particles/emoji-particles";
+
+const itemLayoutTransition = {
+  layout: { duration: 0.22, ease: "easeOut" },
+} satisfies Transition;
 
 function preventAmbiguousItemClick(event: MouseEvent<HTMLDivElement>) {
   if (event.detail === 0 || !(event.target instanceof Element)) return;
@@ -170,9 +174,9 @@ export function Items({ items }: { items: string[] }) {
             key={item}
             className="grow"
             data-shopping-list-item
-            layout="position"
+            layout
             layoutDependency={optimisticItems}
-            transition={{ layout: { duration: 0.22, ease: "easeOut" } }}
+            transition={itemLayoutTransition}
           >
             <ShoppingListButton
               type="button"
@@ -180,7 +184,13 @@ export function Items({ items }: { items: string[] }) {
               onClick={() => handleRemove(item)}
               onNativeTap={() => handleRemove(item)}
             >
-              {item}
+              <motion.span
+                layout="position"
+                layoutDependency={optimisticItems}
+                transition={itemLayoutTransition}
+              >
+                {item}
+              </motion.span>
             </ShoppingListButton>
           </motion.div>
         ))}
