@@ -1,18 +1,67 @@
 "use client";
-import { useEffect, useOptimistic, useState, useTransition } from "react";
+import {
+  type ComponentProps,
+  useEffect,
+  useOptimistic,
+  useState,
+  useTransition,
+} from "react";
 import { addItem, removeItem } from "./actions";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { defaultPatterns } from "web-haptics";
 import { useWebHaptics } from "web-haptics/react";
 import { foodEmojis, getRandomFoodEmoji } from "./foodEmojis";
 import { isValidNormalizedItem, normalizeItemInput } from "@/lib/itemValidation";
 import { useEmojiParticles } from "@/components/emoji-particles/emoji-particles";
 
+function enableNativeSwitch(input: HTMLInputElement | null) {
+  if (
+    input &&
+    "switch" in input &&
+    navigator.maxTouchPoints > 0 &&
+    typeof navigator.vibrate !== "function"
+  ) {
+    input.setAttribute("switch", "");
+    input.hidden = false;
+  }
+}
+
+function ShoppingListButton({
+  className,
+  onNativeTap,
+  ...props
+}: Pick<ComponentProps<typeof Button>, "children" | "type" | "onClick" | "variant"> & {
+  className?: string;
+  onNativeTap?: () => void;
+}) {
+  return (
+    <div className={`group relative ${className ?? ""}`}>
+      <Button
+        {...props}
+        size="xl"
+        className="w-full group-active:translate-x-boxShadowX group-active:translate-y-boxShadowY group-active:shadow-none"
+      />
+      {onNativeTap && (
+        // Safari's system haptic requires a direct tap on the native switch.
+        // The button remains the keyboard and assistive technology control.
+        <input
+          ref={enableNativeSwitch}
+          type="checkbox"
+          hidden
+          aria-hidden="true"
+          tabIndex={-1}
+          className="absolute inset-0 z-10 m-0 size-full cursor-pointer appearance-auto opacity-0 [clip-path:inset(0_round_var(--radius-base))]"
+          onInput={onNativeTap}
+        />
+      )}
+    </div>
+  );
+}
+
 export function Items({ items }: { items: string[] }) {
   const [inputValue, setInputValue] = useState("");
   const [placeholderEmoji, setPlaceholderEmoji] = useState(foodEmojis[0]);
-  const { trigger } = useWebHaptics();
+  const { trigger, isSupported: supportsVibration } = useWebHaptics();
   const { confetti } = useEmojiParticles();
   const [, startTransition] = useTransition();
   const [optimisticItems, updateOptimisticItems] = useOptimistic(
@@ -40,11 +89,14 @@ export function Items({ items }: { items: string[] }) {
     return () => clearInterval(intervalId);
   }, []);
 
+  const normalizedInput = normalizeItemInput(inputValue);
+  const canAddItem = isValidNormalizedItem(normalizedInput);
+
   function handleSubmit() {
-    confetti(foodEmojis)
-    trigger(defaultPatterns.success);
-    const value = normalizeItemInput(inputValue);
-    if (!isValidNormalizedItem(value)) return;
+    if (!canAddItem) return;
+
+    if (supportsVibration) trigger("success");
+    confetti(foodEmojis);
 
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
@@ -52,8 +104,24 @@ export function Items({ items }: { items: string[] }) {
 
     setInputValue("");
     startTransition(() => {
-      updateOptimisticItems({ payload: value, type: "add" });
-      addItem(value);
+      updateOptimisticItems({ payload: normalizedInput, type: "add" });
+      addItem(normalizedInput);
+    });
+  }
+
+  function handleRemove(item: string) {
+    const isLastItem = optimisticItems.length === 1;
+    if (supportsVibration) trigger(isLastItem ? "buzz" : "success");
+
+    if (isLastItem) {
+      confetti(foodEmojis, 1000);
+    } else {
+      confetti(["✅", "🎉", "🤝", "💚", "👍"]);
+    }
+
+    startTransition(() => {
+      updateOptimisticItems({ payload: item, type: "delete" });
+      removeItem(item);
     });
   }
 
@@ -73,34 +141,25 @@ export function Items({ items }: { items: string[] }) {
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
         />
-        <Button type="submit" size="xl" className="w-full">
+        <ShoppingListButton
+          type="submit"
+          onNativeTap={canAddItem ? handleSubmit : undefined}
+        >
           Add to cart
-        </Button>
+        </ShoppingListButton>
       </form>
       <div className="flex gap-5 flex-wrap">
         {optimisticItems.map((item) => (
-          <Button
+          <ShoppingListButton
             key={item}
+            type="button"
             className="grow"
             variant="neutral"
-            size="xl"
-            onClick={() => {
-              const isLastItem = optimisticItems.length === 1;
-              if (isLastItem) {
-                trigger(defaultPatterns.buzz);
-                confetti(foodEmojis, 1000);
-              } else {
-                trigger(defaultPatterns.success);
-                confetti(["✅", "🎉", "🤝", "💚", "👍"]);
-              }
-              startTransition(() => {
-                updateOptimisticItems({ payload: item, type: "delete" });
-                removeItem(item);
-              });
-            }}
+            onClick={() => handleRemove(item)}
+            onNativeTap={() => handleRemove(item)}
           >
             {item}
-          </Button>
+          </ShoppingListButton>
         ))}
       </div>
     </>
