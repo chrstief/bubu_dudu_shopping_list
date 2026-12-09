@@ -21,3 +21,9 @@ When a task changes this repository, finish any required review and checks, then
 commit and push the changes and open a pull request before finishing. If the task
 already has a pull request, update it. Include the pull request link in your
 final response. If a required review or publishing is blocked, report the blocker.
+
+## Preview links
+
+When a working app preview is available for the current changes, include its
+direct URL as a clickable link in the final response alongside the pull request
+link.
