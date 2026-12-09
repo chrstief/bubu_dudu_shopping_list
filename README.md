@@ -79,7 +79,7 @@ PR previews share the `shoppingList:preview` set in the same Upstash database. A
 
    In the second command, keep the leading `>` before the token. Use the generated token as the preview REST token. With that token, confirm a read from `shoppingList:preview` succeeds and a read from `shoppingList` returns a permission error. See [Upstash's ACL documentation](https://upstash.com/docs/redis/commands/server/acl-setuser).
 
-2. In Vercel, set `PREVIEW_UPSTASH_REDIS_REST_URL` to the database's REST URL and `PREVIEW_UPSTASH_REDIS_REST_TOKEN` to the restricted token. Scope both to **Preview**. Remove the Preview scope from the existing `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`; keep their **Production** scope and any existing local development configuration. Enable Vercel's system environment variables so the app receives `VERCEL_ENV`.
+2. In Vercel, scope `UPSTASH_REDIS_REST_URL` to both **Production** and **Preview**. Set `PREVIEW_UPSTASH_REDIS_REST_TOKEN` to the restricted token as a sensitive variable scoped to **Preview** only. Remove the **Preview** scope from `UPSTASH_REDIS_REST_TOKEN`, keeping its **Production** scope. Keep any existing local development configuration. Enable Vercel's system environment variables so the app receives `VERCEL_ENV`.
 
 3. Redeploy a PR preview after saving the variables. Add two uniquely named items and reload the preview to verify they persisted. Check one off and remove the other, reloading after each operation. Checking off an item is the app's remove action. Verify after each operation that the production list is unchanged. With no preview token, a new preview deployment should show “Preview shopping list unavailable.”
 
