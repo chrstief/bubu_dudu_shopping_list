@@ -9,18 +9,12 @@ import {
 import { addItem, removeItem } from "./actions";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { useWebHaptics } from "web-haptics/react";
 import { foodEmojis, getRandomFoodEmoji } from "./foodEmojis";
 import { isValidNormalizedItem, normalizeItemInput } from "@/lib/itemValidation";
 import { useEmojiParticles } from "@/components/emoji-particles/emoji-particles";
 
 function enableNativeSwitch(input: HTMLInputElement | null) {
-  if (
-    input &&
-    "switch" in input &&
-    navigator.maxTouchPoints > 0 &&
-    typeof navigator.vibrate !== "function"
-  ) {
+  if (input && "switch" in input && navigator.maxTouchPoints > 0) {
     input.setAttribute("switch", "");
     input.hidden = false;
   }
@@ -42,7 +36,7 @@ function ShoppingListButton({
         className="w-full group-active:translate-x-boxShadowX group-active:translate-y-boxShadowY group-active:shadow-none"
       />
       {onNativeTap && (
-        // Safari's system haptic requires a direct tap on the native switch.
+        // A direct tap lets the native switch provide the system haptic.
         // The button remains the keyboard and assistive technology control.
         <input
           ref={enableNativeSwitch}
@@ -61,7 +55,6 @@ function ShoppingListButton({
 export function Items({ items }: { items: string[] }) {
   const [inputValue, setInputValue] = useState("");
   const [placeholderEmoji, setPlaceholderEmoji] = useState(foodEmojis[0]);
-  const { trigger, isSupported: supportsVibration } = useWebHaptics();
   const { confetti } = useEmojiParticles();
   const [, startTransition] = useTransition();
   const [optimisticItems, updateOptimisticItems] = useOptimistic(
@@ -95,7 +88,6 @@ export function Items({ items }: { items: string[] }) {
   function handleSubmit() {
     if (!canAddItem) return;
 
-    if (supportsVibration) trigger("success");
     confetti(foodEmojis);
 
     if (document.activeElement instanceof HTMLElement) {
@@ -111,7 +103,6 @@ export function Items({ items }: { items: string[] }) {
 
   function handleRemove(item: string) {
     const isLastItem = optimisticItems.length === 1;
-    if (supportsVibration) trigger(isLastItem ? "buzz" : "success");
 
     if (isLastItem) {
       confetti(foodEmojis, 1000);

@@ -7,14 +7,13 @@ A shared shopping list built with Next.js and Upstash Redis.
 - Shared list stored in Redis set (`shoppingList`)
 - Optimistic add/remove interactions in the client
 - Automatic revalidation to keep all sessions in sync
-- Mobile-friendly UI with haptic feedback support
+- Mobile-friendly UI with a native haptic tick on supported devices
 
 ## Tech Stack
 
 - Next.js
 - Component Library https://github.com/ekmas/neobrutalism-components
 - Upstash Redis (`@upstash/redis`)
-- haptic feedback https://github.com/lochie/web-haptics
 
 ## Prerequisites
 
