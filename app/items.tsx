@@ -109,6 +109,26 @@ export function Items({ items }: { items: string[] }) {
   const normalizedInput = normalizeItemInput(inputValue);
   const canAddItem = isValidNormalizedItem(normalizedInput);
 
+  function mutateItem(item: string, type: "add" | "delete") {
+    setActionError(undefined);
+    startTransition(async () => {
+      updateOptimisticItems({ payload: item, type });
+      const action = type === "add" ? addItem : removeItem;
+
+      // When the transition settles, useOptimistic falls back to the server list.
+      try {
+        const result = await action(item);
+        if (result?.error) setActionError(result.error);
+      } catch {
+        setActionError(
+          type === "add"
+            ? "Couldn't add the item. Please try again."
+            : "Couldn't remove the item. Please try again.",
+        );
+      }
+    });
+  }
+
   function handleSubmit() {
     if (!canAddItem) return;
 
@@ -119,12 +139,7 @@ export function Items({ items }: { items: string[] }) {
     }
 
     setInputValue("");
-    setActionError(undefined);
-    startTransition(async () => {
-      updateOptimisticItems({ payload: normalizedInput, type: "add" });
-      const result = await addItem(normalizedInput);
-      if (result?.error) setActionError(result.error);
-    });
+    mutateItem(normalizedInput, "add");
   }
 
   function handleRemove(item: string) {
@@ -136,12 +151,7 @@ export function Items({ items }: { items: string[] }) {
       confetti(["✅", "🎉", "🤝", "💚", "👍"]);
     }
 
-    setActionError(undefined);
-    startTransition(async () => {
-      updateOptimisticItems({ payload: item, type: "delete" });
-      const result = await removeItem(item);
-      if (result?.error) setActionError(result.error);
-    });
+    mutateItem(item, "delete");
   }
 
   return (
