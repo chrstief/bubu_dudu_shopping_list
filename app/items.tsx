@@ -48,7 +48,7 @@ function enableNativeSwitch(input: HTMLInputElement | null) {
 function ShoppingListButton({
   onNativeTap,
   ...props
-}: Pick<ComponentProps<typeof Button>, "children" | "type" | "onClick" | "variant"> & {
+}: Pick<ComponentProps<typeof Button>, "children" | "type" | "onClick" | "variant" | "disabled"> & {
   onNativeTap?: () => void;
 }) {
   return (
@@ -105,6 +105,7 @@ export function Items() {
   const result = useQueries(listQuery).names;
   const names: string[] | undefined = result instanceof Error ? undefined : result;
   const items = useMemo(() => names?.toSorted((a, b) => a.localeCompare(b)), [names]);
+  const isLoading = items === undefined;
   const addItem = useMutation(api.items.add).withOptimisticUpdate((store, { name }) => {
     const current = store.getQuery(api.items.list, {});
     if (current && !current.includes(name)) store.setQuery(api.items.list, {}, [...current, name]);
@@ -123,7 +124,7 @@ export function Items() {
   }, []);
 
   const normalizedInput = normalizeItemInput(inputValue);
-  const canAddItem = isValidNormalizedItem(normalizedInput);
+  const canAddItem = !isLoading && isValidNormalizedItem(normalizedInput);
 
   function mutateItem(item: string, type: "add" | "delete") {
     setActionError(undefined);
@@ -175,6 +176,7 @@ export function Items() {
       >
         <Input
           type="text"
+          disabled={isLoading}
           placeholder={placeholderEmoji}
           className="w-full text-center placeholder:text-xl focus:placeholder:text-transparent"
           value={inputValue}
@@ -182,40 +184,46 @@ export function Items() {
         />
         <ShoppingListButton
           type="submit"
+          disabled={isLoading}
           onNativeTap={canAddItem ? handleSubmit : undefined}
         >
           Add to cart
         </ShoppingListButton>
       </form>
-      {items === undefined && <ShoppingListLoading />}
+      {isLoading && <ShoppingListLoading />}
       {actionError && <p role="alert">{actionError}</p>}
-      <div className="flex gap-5 flex-wrap" onClickCapture={preventAmbiguousItemClick}>
-        {items?.map((item) => (
-          <motion.div
-            key={item}
-            className="grow"
-            data-shopping-list-item
-            layout
-            layoutDependency={items}
-            transition={itemLayoutTransition}
-          >
-            <ShoppingListButton
-              type="button"
-              variant="neutral"
-              onClick={() => handleRemove(item)}
-              onNativeTap={() => handleRemove(item)}
+      {!isLoading && (
+        <div
+          className="flex gap-5 flex-wrap motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
+          onClickCapture={preventAmbiguousItemClick}
+        >
+          {items.map((item) => (
+            <motion.div
+              key={item}
+              className="grow"
+              data-shopping-list-item
+              layout
+              layoutDependency={items}
+              transition={itemLayoutTransition}
             >
-              <motion.span
-                layout="position"
-                layoutDependency={items}
-                transition={itemLayoutTransition}
+              <ShoppingListButton
+                type="button"
+                variant="neutral"
+                onClick={() => handleRemove(item)}
+                onNativeTap={() => handleRemove(item)}
               >
-                {item}
-              </motion.span>
-            </ShoppingListButton>
-          </motion.div>
-        ))}
-      </div>
+                <motion.span
+                  layout="position"
+                  layoutDependency={items}
+                  transition={itemLayoutTransition}
+                >
+                  {item}
+                </motion.span>
+              </ShoppingListButton>
+            </motion.div>
+          ))}
+        </div>
+      )}
     </>
   );
 }
