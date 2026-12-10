@@ -2,6 +2,7 @@ import {
   type ComponentProps,
   type MouseEvent,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
 } from "react";
@@ -15,8 +16,10 @@ import { foodEmojis, getRandomFoodEmoji } from "./foodEmojis";
 import { isValidNormalizedItem, normalizeItemInput } from "@/lib/itemValidation";
 import { useEmojiParticles } from "@/components/emoji-particles/emoji-particles";
 
+const itemLayoutDuration = 220;
+const itemRevealInterval = 250;
 const itemLayoutTransition = {
-  layout: { duration: 0.22, ease: "easeOut" },
+  layout: { duration: itemLayoutDuration / 1000, ease: "easeOut" },
 } satisfies Transition;
 
 function preventAmbiguousItemClick(event: MouseEvent<HTMLDivElement>) {
@@ -97,40 +100,61 @@ function ShoppingListLoading() {
 
 function ShoppingList({ items, onRemove }: { items: string[]; onRemove: (item: string) => void }) {
   const reduceMotion = useReducedMotion();
-  // Only items from the first query result wait for their turn.
-  const [pendingItems, setPendingItems] = useState(() => (reduceMotion ? [] : items.slice(1)));
+  const [{ pendingItems, enteringItem }, setReveal] = useState<{
+    pendingItems: string[];
+    enteringItem?: string;
+  }>(() => ({
+    pendingItems: reduceMotion ? [] : items.slice(1),
+  }));
   const currentItems = useMemo(() => new Set(items), [items]);
-  const isRevealing = pendingItems.length > 0;
+  const hasPendingItems = pendingItems.length > 0;
 
-  // A removed item no longer takes a turn, even if it is added again later.
-  if (pendingItems.some((item) => !currentItems.has(item))) {
-    setPendingItems(pendingItems.filter((item) => currentItems.has(item)));
+  if (
+    pendingItems.some((item) => !currentItems.has(item)) ||
+    (enteringItem !== undefined && !currentItems.has(enteringItem))
+  ) {
+    setReveal({
+      pendingItems: pendingItems.filter((item) => currentItems.has(item)),
+      enteringItem: enteringItem !== undefined && currentItems.has(enteringItem) ? enteringItem : undefined,
+    });
   }
 
-  useEffect(() => {
-    if (!isRevealing) return;
-
-    const intervalId = setInterval(() => setPendingItems((pending) => pending.slice(1)), 250);
-    return () => clearInterval(intervalId);
-  }, [isRevealing]);
-
-  const visibleItems = useMemo(() => {
+  const layoutItems = useMemo(() => {
     if (pendingItems.length === 0) return items;
 
     const pending = new Set(pendingItems);
     return items.filter((item) => !pending.has(item));
   }, [items, pendingItems]);
 
-  // Let flex layout place items directly while the reveal is running.
+  useLayoutEffect(() => {
+    if (enteringItem !== undefined) {
+      // An item joins the layout before it becomes visible. A new reflow restarts this wait.
+      const timeoutId = setTimeout(() => {
+        setReveal(({ pendingItems }) => ({ pendingItems }));
+      }, itemLayoutDuration);
+      return () => clearTimeout(timeoutId);
+    }
+
+    if (!hasPendingItems) return;
+
+    const timeoutId = setTimeout(() => {
+      setReveal(({ pendingItems }) => ({
+        pendingItems: pendingItems.slice(1),
+        enteringItem: pendingItems[0],
+      }));
+    }, itemRevealInterval - itemLayoutDuration);
+    return () => clearTimeout(timeoutId);
+  }, [enteringItem, hasPendingItems, layoutItems]);
+
   return (
     <div className="flex gap-5 flex-wrap" onClickCapture={preventAmbiguousItemClick}>
-      {visibleItems.map((item) => (
+      {layoutItems.map((item) => (
         <motion.div
           key={item}
-          className="grow"
+          className={item === enteringItem ? "grow invisible" : "grow"}
           data-shopping-list-item
-          layout={!isRevealing}
-          layoutDependency={items}
+          layout
+          layoutDependency={layoutItems}
           transition={itemLayoutTransition}
         >
           <ShoppingListButton
@@ -140,8 +164,8 @@ function ShoppingList({ items, onRemove }: { items: string[]; onRemove: (item: s
             onNativeTap={() => onRemove(item)}
           >
             <motion.span
-              layout={isRevealing ? false : "position"}
-              layoutDependency={items}
+              layout="position"
+              layoutDependency={layoutItems}
               transition={itemLayoutTransition}
             >
               {item}
