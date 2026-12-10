@@ -1,14 +1,13 @@
-"use client";
 import {
   type ComponentProps,
   type MouseEvent,
   useEffect,
-  useOptimistic,
+  useMemo,
   useState,
-  useTransition,
 } from "react";
 import { motion, type Transition } from "motion/react";
-import { addItem, removeItem } from "./actions";
+import { useMutation, useQueries } from "convex/react";
+import { api } from "@/convex/_generated/api";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { foodEmojis, getRandomFoodEmoji } from "./foodEmojis";
@@ -75,28 +74,24 @@ function ShoppingListButton({
   );
 }
 
-export function Items({ items }: { items: string[] }) {
+const listQuery = { names: { query: api.items.list, args: {} } };
+
+export function Items() {
   const [inputValue, setInputValue] = useState("");
   const [actionError, setActionError] = useState<string>();
   const [placeholderEmoji, setPlaceholderEmoji] = useState(foodEmojis[0]);
   const { confetti } = useEmojiParticles();
-  const [, startTransition] = useTransition();
-  const [optimisticItems, updateOptimisticItems] = useOptimistic(
-    items,
-    (previous, action: { payload: string; type: "add" | "delete" }) => {
-      switch (action.type) {
-        case "add":
-          if (previous.includes(action.payload)) {
-            return previous;
-          }
-          return [...previous, action.payload].toSorted((a, b) =>
-            a.localeCompare(b),
-          );
-        case "delete":
-          return previous.filter((item) => item !== action.payload);
-      }
-    },
-  );
+  const result = useQueries(listQuery).names;
+  const names: string[] | undefined = result instanceof Error ? undefined : result;
+  const items = useMemo(() => names?.toSorted((a, b) => a.localeCompare(b)), [names]);
+  const addItem = useMutation(api.items.add).withOptimisticUpdate((store, { name }) => {
+    const current = store.getQuery(api.items.list, {});
+    if (current && !current.includes(name)) store.setQuery(api.items.list, {}, [...current, name]);
+  });
+  const removeItem = useMutation(api.items.remove).withOptimisticUpdate((store, { name }) => {
+    const current = store.getQuery(api.items.list, {});
+    if (current) store.setQuery(api.items.list, {}, current.filter((item) => item !== name));
+  });
 
   useEffect(() => {
     const intervalId = setInterval(() => {
@@ -111,21 +106,11 @@ export function Items({ items }: { items: string[] }) {
 
   function mutateItem(item: string, type: "add" | "delete") {
     setActionError(undefined);
-    startTransition(async () => {
-      updateOptimisticItems({ payload: item, type });
-      const action = type === "add" ? addItem : removeItem;
-
-      // When the transition settles, useOptimistic falls back to the server list.
-      try {
-        const result = await action(item);
-        if (result?.error) setActionError(result.error);
-      } catch {
-        setActionError(
-          type === "add"
-            ? "Couldn't add the item. Please try again."
-            : "Couldn't remove the item. Please try again.",
-        );
-      }
+    const action = type === "add" ? addItem : removeItem;
+    void action({ name: item }).catch(() => {
+      setActionError(type === "add"
+        ? "Couldn't add the item. Please try again."
+        : "Couldn't remove the item. Please try again.");
     });
   }
 
@@ -143,7 +128,7 @@ export function Items({ items }: { items: string[] }) {
   }
 
   function handleRemove(item: string) {
-    const isLastItem = optimisticItems.length === 1;
+    const isLastItem = items?.length === 1;
 
     if (isLastItem) {
       confetti(foodEmojis, 1000);
@@ -152,6 +137,10 @@ export function Items({ items }: { items: string[] }) {
     }
 
     mutateItem(item, "delete");
+  }
+
+  if (result instanceof Error) {
+    return <p role="alert">Couldn't load the shopping list. Check the Convex deployment.</p>;
   }
 
   return (
@@ -177,15 +166,16 @@ export function Items({ items }: { items: string[] }) {
           Add to cart
         </ShoppingListButton>
       </form>
+      {items === undefined && <p role="status">Loading shopping list…</p>}
       {actionError && <p role="alert">{actionError}</p>}
       <div className="flex gap-5 flex-wrap" onClickCapture={preventAmbiguousItemClick}>
-        {optimisticItems.map((item) => (
+        {items?.map((item) => (
           <motion.div
             key={item}
             className="grow"
             data-shopping-list-item
             layout
-            layoutDependency={optimisticItems}
+            layoutDependency={items}
             transition={itemLayoutTransition}
           >
             <ShoppingListButton
@@ -196,7 +186,7 @@ export function Items({ items }: { items: string[] }) {
             >
               <motion.span
                 layout="position"
-                layoutDependency={optimisticItems}
+                layoutDependency={items}
                 transition={itemLayoutTransition}
               >
                 {item}
