@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 import { LoaderCircle } from "lucide-react";
-import { motion, type Transition } from "motion/react";
+import { motion, type Transition, useReducedMotion } from "motion/react";
 import { useMutation, useQueries } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Input } from "@/components/ui/input";
@@ -48,7 +48,7 @@ function enableNativeSwitch(input: HTMLInputElement | null) {
 function ShoppingListButton({
   onNativeTap,
   ...props
-}: Pick<ComponentProps<typeof Button>, "children" | "type" | "onClick" | "variant" | "disabled"> & {
+}: Pick<ComponentProps<typeof Button>, "children" | "type" | "onClick" | "variant"> & {
   onNativeTap?: () => void;
 }) {
   return (
@@ -95,6 +95,63 @@ function ShoppingListLoading() {
   );
 }
 
+function ShoppingList({ items, onRemove }: { items: string[]; onRemove: (item: string) => void }) {
+  const reduceMotion = useReducedMotion();
+  // Only items from the first query result wait for their turn.
+  const [pendingItems, setPendingItems] = useState(() => (reduceMotion ? [] : items.slice(1)));
+  const currentItems = useMemo(() => new Set(items), [items]);
+  const isRevealing = pendingItems.length > 0;
+
+  // A removed item no longer takes a turn, even if it is added again later.
+  if (pendingItems.some((item) => !currentItems.has(item))) {
+    setPendingItems(pendingItems.filter((item) => currentItems.has(item)));
+  }
+
+  useEffect(() => {
+    if (!isRevealing) return;
+
+    const intervalId = setInterval(() => setPendingItems((pending) => pending.slice(1)), 250);
+    return () => clearInterval(intervalId);
+  }, [isRevealing]);
+
+  const visibleItems = useMemo(() => {
+    if (pendingItems.length === 0) return items;
+
+    const pending = new Set(pendingItems);
+    return items.filter((item) => !pending.has(item));
+  }, [items, pendingItems]);
+
+  return (
+    <div className="flex gap-5 flex-wrap" onClickCapture={preventAmbiguousItemClick}>
+      {visibleItems.map((item) => (
+        <motion.div
+          key={item}
+          className="grow"
+          data-shopping-list-item
+          layout
+          layoutDependency={visibleItems}
+          transition={itemLayoutTransition}
+        >
+          <ShoppingListButton
+            type="button"
+            variant="neutral"
+            onClick={() => onRemove(item)}
+            onNativeTap={() => onRemove(item)}
+          >
+            <motion.span
+              layout="position"
+              layoutDependency={visibleItems}
+              transition={itemLayoutTransition}
+            >
+              {item}
+            </motion.span>
+          </ShoppingListButton>
+        </motion.div>
+      ))}
+    </div>
+  );
+}
+
 const listQuery = { names: { query: api.items.list, args: {} } };
 
 export function Items() {
@@ -124,7 +181,7 @@ export function Items() {
   }, []);
 
   const normalizedInput = normalizeItemInput(inputValue);
-  const canAddItem = !isLoading && isValidNormalizedItem(normalizedInput);
+  const canAddItem = isValidNormalizedItem(normalizedInput);
 
   function mutateItem(item: string, type: "add" | "delete") {
     setActionError(undefined);
@@ -176,7 +233,6 @@ export function Items() {
       >
         <Input
           type="text"
-          disabled={isLoading}
           placeholder={placeholderEmoji}
           className="w-full text-center placeholder:text-xl focus:placeholder:text-transparent"
           value={inputValue}
@@ -184,7 +240,6 @@ export function Items() {
         />
         <ShoppingListButton
           type="submit"
-          disabled={isLoading}
           onNativeTap={canAddItem ? handleSubmit : undefined}
         >
           Add to cart
@@ -192,38 +247,7 @@ export function Items() {
       </form>
       {isLoading && <ShoppingListLoading />}
       {actionError && <p role="alert">{actionError}</p>}
-      {!isLoading && (
-        <div
-          className="flex gap-5 flex-wrap motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
-          onClickCapture={preventAmbiguousItemClick}
-        >
-          {items.map((item) => (
-            <motion.div
-              key={item}
-              className="grow"
-              data-shopping-list-item
-              layout
-              layoutDependency={items}
-              transition={itemLayoutTransition}
-            >
-              <ShoppingListButton
-                type="button"
-                variant="neutral"
-                onClick={() => handleRemove(item)}
-                onNativeTap={() => handleRemove(item)}
-              >
-                <motion.span
-                  layout="position"
-                  layoutDependency={items}
-                  transition={itemLayoutTransition}
-                >
-                  {item}
-                </motion.span>
-              </ShoppingListButton>
-            </motion.div>
-          ))}
-        </div>
-      )}
+      {!isLoading && <ShoppingList items={items} onRemove={handleRemove} />}
     </>
   );
 }
