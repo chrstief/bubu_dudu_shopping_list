@@ -5,6 +5,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { LoaderCircle } from "lucide-react";
 import { motion, type Transition } from "motion/react";
 import { useMutation, useQueries } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -71,6 +72,26 @@ function ShoppingListButton({
         />
       )}
     </div>
+  );
+}
+
+function ShoppingListLoading() {
+  const [showSpinner, setShowSpinner] = useState(false);
+
+  useEffect(() => {
+    const timeoutId = setTimeout(() => setShowSpinner(true), 500);
+    return () => clearTimeout(timeoutId);
+  }, []);
+
+  return (
+    <>
+      <p role="status" className="sr-only">Loading shopping list…</p>
+      {showSpinner && (
+        <span aria-hidden="true" className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
+          <LoaderCircle className="size-6 motion-safe:animate-spin" />
+        </span>
+      )}
+    </>
   );
 }
 
@@ -166,7 +187,7 @@ export function Items() {
           Add to cart
         </ShoppingListButton>
       </form>
-      {items === undefined && <p role="status">Loading shopping list…</p>}
+      {items === undefined && <ShoppingListLoading />}
       {actionError && <p role="alert">{actionError}</p>}
       <div className="flex gap-5 flex-wrap" onClickCapture={preventAmbiguousItemClick}>
         {items?.map((item) => (
