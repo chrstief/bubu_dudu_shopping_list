@@ -4,6 +4,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { LoaderCircle } from "lucide-react";
@@ -104,13 +105,19 @@ function ShoppingListLoading() {
 
 function ShoppingList({ items, onRemove }: { items: string[]; onRemove: (item: string) => void }) {
   const reduceMotion = useReducedMotion();
-  const [{ pendingItems, enteringItem, itemsBeforeEntry }, setReveal] = useState<{
+  const listRef = useRef<HTMLDivElement>(null);
+  const [{ pendingItems, entry }, setReveal] = useState<{
     pendingItems: string[];
-    enteringItem?: string;
-    itemsBeforeEntry?: string[];
+    entry?: {
+      item: string;
+      itemsBeforeEntry: string[];
+      previousListHeight?: number;
+      startsNewRow?: boolean;
+    };
   }>(() => ({
     pendingItems: reduceMotion ? [] : items.slice(1),
   }));
+  const enteringItem = entry?.item;
   const currentItems = useMemo(() => new Set(items), [items]);
   const hasPendingItems = pendingItems.length > 0;
 
@@ -120,7 +127,7 @@ function ShoppingList({ items, onRemove }: { items: string[]; onRemove: (item: s
   ) {
     setReveal({
       pendingItems: pendingItems.filter((item) => currentItems.has(item)),
-      enteringItem: enteringItem !== undefined && currentItems.has(enteringItem) ? enteringItem : undefined,
+      entry: entry && currentItems.has(entry.item) ? entry : undefined,
     });
   }
 
@@ -131,10 +138,25 @@ function ShoppingList({ items, onRemove }: { items: string[]; onRemove: (item: s
     return items.filter((item) => !pending.has(item));
   }, [items, pendingItems]);
 
-  const isRevealLayout = enteringItem !== undefined && itemsBeforeEntry === items;
+  const isRevealLayout = entry?.itemsBeforeEntry === items;
+  const previousListHeight = entry?.previousListHeight;
 
   useLayoutEffect(() => {
     if (enteringItem !== undefined) {
+      const list = listRef.current;
+      const lastItem = list?.lastElementChild;
+      if (
+        isRevealLayout && list && previousListHeight !== undefined &&
+        lastItem?.getAttribute("data-shopping-list-item") === enteringItem &&
+        lastItem.getBoundingClientRect().top - list.getBoundingClientRect().top >= previousListHeight
+      ) {
+        // This item sits below the space occupied by the previous rows.
+        setReveal(({ pendingItems, entry }) => ({
+          pendingItems,
+          entry: entry && { ...entry, startsNewRow: true },
+        }));
+      }
+
       // An item joins the layout before it becomes visible. A new reflow restarts this wait.
       const timeoutId = setTimeout(() => {
         setReveal(({ pendingItems }) => ({ pendingItems }));
@@ -145,27 +167,38 @@ function ShoppingList({ items, onRemove }: { items: string[]; onRemove: (item: s
     if (!hasPendingItems) return;
 
     const timeoutId = setTimeout(() => {
-      setReveal(({ pendingItems }) => ({
-        pendingItems: pendingItems.slice(1),
-        enteringItem: pendingItems[0],
-        itemsBeforeEntry: items,
-      }));
+      const list = listRef.current;
+      const listBounds = list?.getBoundingClientRect();
+      const previousListHeight = list && listBounds
+        ? Array.from(list.children).reduce((height, item) => (
+          Math.max(height, item.getBoundingClientRect().bottom - listBounds.top)
+        ), listBounds.height)
+        : undefined;
+
+      setReveal(({ pendingItems }) => {
+        const [item, ...remainingItems] = pendingItems;
+        return { pendingItems: remainingItems, entry: { item, itemsBeforeEntry: items, previousListHeight } };
+      });
     }, itemRevealInterval - itemRevealLayoutDuration);
     return () => clearTimeout(timeoutId);
-  }, [enteringItem, hasPendingItems, isRevealLayout, items, layoutItems]);
+  }, [enteringItem, hasPendingItems, isRevealLayout, items, layoutItems, previousListHeight]);
 
   const layoutTransition = isRevealLayout ? itemRevealTransition : itemLayoutTransition;
+  const fadingItem = isRevealLayout && entry?.startsNewRow ? enteringItem : undefined;
 
   return (
-    <div className="flex gap-5 flex-wrap" onClickCapture={preventAmbiguousItemClick}>
+    <div ref={listRef} className="flex gap-5 flex-wrap" onClickCapture={preventAmbiguousItemClick}>
       {layoutItems.map((item) => (
         <motion.div
           key={item}
-          className={item === enteringItem ? "grow invisible" : "grow"}
-          data-shopping-list-item
+          className={item === enteringItem && item !== fadingItem ? "grow invisible" : "grow"}
+          data-shopping-list-item={item}
           layout
           layoutDependency={layoutItems}
           transition={layoutTransition}
+          style={item === fadingItem
+            ? { animation: `shopping-list-row-enter ${itemRevealLayoutDuration}ms ease-out` }
+            : undefined}
         >
           <ShoppingListButton
             type="button"
