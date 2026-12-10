@@ -121,6 +121,7 @@ function ShoppingList({ items, onRemove }: { items: string[]; onRemove: (item: s
     return items.filter((item) => !pending.has(item));
   }, [items, pendingItems]);
 
+  // Let flex layout place items directly while the reveal is running.
   return (
     <div className="flex gap-5 flex-wrap" onClickCapture={preventAmbiguousItemClick}>
       {visibleItems.map((item) => (
@@ -128,8 +129,8 @@ function ShoppingList({ items, onRemove }: { items: string[]; onRemove: (item: s
           key={item}
           className="grow"
           data-shopping-list-item
-          layout
-          layoutDependency={visibleItems}
+          layout={!isRevealing}
+          layoutDependency={items}
           transition={itemLayoutTransition}
         >
           <ShoppingListButton
@@ -139,8 +140,8 @@ function ShoppingList({ items, onRemove }: { items: string[]; onRemove: (item: s
             onNativeTap={() => onRemove(item)}
           >
             <motion.span
-              layout="position"
-              layoutDependency={visibleItems}
+              layout={isRevealing ? false : "position"}
+              layoutDependency={items}
               transition={itemLayoutTransition}
             >
               {item}
