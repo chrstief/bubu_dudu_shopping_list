@@ -13,9 +13,14 @@
 # testing
 /coverage
 
-# next.js
+# Legacy Next.js build output
 /.next/
 /out/
+next-env.d.ts
+
+# Vite and local Convex deployments
+/dist/
+/.convex/
 
 # production
 /build
@@ -38,4 +43,3 @@ yarn-error.log*
 
 # typescript
 *.tsbuildinfo
-next-env.d.ts
