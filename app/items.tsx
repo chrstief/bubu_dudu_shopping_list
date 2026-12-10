@@ -17,9 +17,13 @@ import { isValidNormalizedItem, normalizeItemInput } from "@/lib/itemValidation"
 import { useEmojiParticles } from "@/components/emoji-particles/emoji-particles";
 
 const itemLayoutDuration = 220;
-const itemRevealInterval = 250;
+const itemRevealInterval = 150;
+const itemRevealLayoutDuration = 120;
 const itemLayoutTransition = {
   layout: { duration: itemLayoutDuration / 1000, ease: "easeOut" },
+} satisfies Transition;
+const itemRevealTransition = {
+  layout: { ...itemLayoutTransition.layout, duration: itemRevealLayoutDuration / 1000 },
 } satisfies Transition;
 
 function preventAmbiguousItemClick(event: MouseEvent<HTMLDivElement>) {
@@ -100,9 +104,10 @@ function ShoppingListLoading() {
 
 function ShoppingList({ items, onRemove }: { items: string[]; onRemove: (item: string) => void }) {
   const reduceMotion = useReducedMotion();
-  const [{ pendingItems, enteringItem }, setReveal] = useState<{
+  const [{ pendingItems, enteringItem, itemsBeforeEntry }, setReveal] = useState<{
     pendingItems: string[];
     enteringItem?: string;
+    itemsBeforeEntry?: string[];
   }>(() => ({
     pendingItems: reduceMotion ? [] : items.slice(1),
   }));
@@ -126,12 +131,14 @@ function ShoppingList({ items, onRemove }: { items: string[]; onRemove: (item: s
     return items.filter((item) => !pending.has(item));
   }, [items, pendingItems]);
 
+  const isRevealLayout = enteringItem !== undefined && itemsBeforeEntry === items;
+
   useLayoutEffect(() => {
     if (enteringItem !== undefined) {
       // An item joins the layout before it becomes visible. A new reflow restarts this wait.
       const timeoutId = setTimeout(() => {
         setReveal(({ pendingItems }) => ({ pendingItems }));
-      }, itemLayoutDuration);
+      }, isRevealLayout ? itemRevealLayoutDuration : itemLayoutDuration);
       return () => clearTimeout(timeoutId);
     }
 
@@ -141,10 +148,13 @@ function ShoppingList({ items, onRemove }: { items: string[]; onRemove: (item: s
       setReveal(({ pendingItems }) => ({
         pendingItems: pendingItems.slice(1),
         enteringItem: pendingItems[0],
+        itemsBeforeEntry: items,
       }));
-    }, itemRevealInterval - itemLayoutDuration);
+    }, itemRevealInterval - itemRevealLayoutDuration);
     return () => clearTimeout(timeoutId);
-  }, [enteringItem, hasPendingItems, layoutItems]);
+  }, [enteringItem, hasPendingItems, isRevealLayout, items, layoutItems]);
+
+  const layoutTransition = isRevealLayout ? itemRevealTransition : itemLayoutTransition;
 
   return (
     <div className="flex gap-5 flex-wrap" onClickCapture={preventAmbiguousItemClick}>
@@ -155,7 +165,7 @@ function ShoppingList({ items, onRemove }: { items: string[]; onRemove: (item: s
           data-shopping-list-item
           layout
           layoutDependency={layoutItems}
-          transition={itemLayoutTransition}
+          transition={layoutTransition}
         >
           <ShoppingListButton
             type="button"
@@ -166,7 +176,7 @@ function ShoppingList({ items, onRemove }: { items: string[]; onRemove: (item: s
             <motion.span
               layout="position"
               layoutDependency={layoutItems}
-              transition={itemLayoutTransition}
+              transition={layoutTransition}
             >
               {item}
             </motion.span>
