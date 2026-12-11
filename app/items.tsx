@@ -74,12 +74,70 @@ function ShoppingListButton({
   );
 }
 
+function AddItemForm({ onAdd }: { onAdd: (item: string) => void }) {
+  const [inputValue, setInputValue] = useState("");
+  const [isInputFocused, setIsInputFocused] = useState(false);
+  const [placeholderEmoji, setPlaceholderEmoji] = useState(foodEmojis[0]);
+  const { confetti } = useEmojiParticles();
+  const isPlaceholderVisible = inputValue === "" && !isInputFocused;
+
+  useEffect(() => {
+    if (!isPlaceholderVisible) return;
+
+    const intervalId = setInterval(() => {
+      setPlaceholderEmoji(getRandomFoodEmoji());
+    }, 900);
+
+    return () => clearInterval(intervalId);
+  }, [isPlaceholderVisible]);
+
+  const normalizedInput = normalizeItemInput(inputValue);
+  const canAddItem = isValidNormalizedItem(normalizedInput);
+
+  function handleSubmit() {
+    if (!canAddItem) return;
+
+    confetti(foodEmojis);
+
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+
+    setInputValue("");
+    onAdd(normalizedInput);
+  }
+
+  return (
+    <form
+      className="w-full flex flex-col gap-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        handleSubmit();
+      }}
+    >
+      <Input
+        type="text"
+        placeholder={placeholderEmoji}
+        className="h-15 w-full text-center text-base placeholder:text-xl focus:placeholder:text-transparent"
+        value={inputValue}
+        onChange={(e) => setInputValue(e.target.value)}
+        onFocus={() => setIsInputFocused(true)}
+        onBlur={() => setIsInputFocused(false)}
+      />
+      <ShoppingListButton
+        type="submit"
+        onNativeTap={canAddItem ? handleSubmit : undefined}
+      >
+        Add to cart
+      </ShoppingListButton>
+    </form>
+  );
+}
+
 const listQuery = { names: { query: api.items.list, args: {} } };
 
 export function Items() {
-  const [inputValue, setInputValue] = useState("");
   const [actionError, setActionError] = useState<string>();
-  const [placeholderEmoji, setPlaceholderEmoji] = useState(foodEmojis[0]);
   const { confetti } = useEmojiParticles();
   const result = useQueries(listQuery).names;
   const names: string[] | undefined = result instanceof Error ? undefined : result;
@@ -93,17 +151,6 @@ export function Items() {
     if (current) store.setQuery(api.items.list, {}, current.filter((item) => item !== name));
   });
 
-  useEffect(() => {
-    const intervalId = setInterval(() => {
-      setPlaceholderEmoji(getRandomFoodEmoji());
-    }, 900);
-
-    return () => clearInterval(intervalId);
-  }, []);
-
-  const normalizedInput = normalizeItemInput(inputValue);
-  const canAddItem = isValidNormalizedItem(normalizedInput);
-
   function mutateItem(item: string, type: "add" | "delete") {
     setActionError(undefined);
     const action = type === "add" ? addItem : removeItem;
@@ -112,19 +159,6 @@ export function Items() {
         ? "Couldn't add the item. Please try again."
         : "Couldn't remove the item. Please try again.");
     });
-  }
-
-  function handleSubmit() {
-    if (!canAddItem) return;
-
-    confetti(foodEmojis);
-
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
-    }
-
-    setInputValue("");
-    mutateItem(normalizedInput, "add");
   }
 
   function handleRemove(item: string) {
@@ -155,27 +189,7 @@ export function Items() {
         srcSet={`${hero300} 300w, ${hero500} 500w`}
         src={hero500}
       />
-      <form
-        className="w-full flex flex-col gap-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          handleSubmit();
-        }}
-      >
-        <Input
-          type="text"
-          placeholder={placeholderEmoji}
-          className="h-15 w-full text-center text-base placeholder:text-xl focus:placeholder:text-transparent"
-          value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
-        />
-        <ShoppingListButton
-          type="submit"
-          onNativeTap={canAddItem ? handleSubmit : undefined}
-        >
-          Add to cart
-        </ShoppingListButton>
-      </form>
+      <AddItemForm onAdd={(item) => mutateItem(item, "add")} />
       {actionError && <p>{actionError}</p>}
       <div className="flex gap-5 flex-wrap" onClickCapture={preventAmbiguousItemClick}>
         {items.map((item) => (
