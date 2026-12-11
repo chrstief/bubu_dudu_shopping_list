@@ -5,6 +5,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { preload } from "react-dom";
 import { motion, type Transition } from "motion/react";
 import { useMutation, useQueries } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -76,40 +77,16 @@ function ShoppingListButton({
   );
 }
 
-function ShoppingListLoading() {
-  const [showAnimation, setShowAnimation] = useState(false);
-  const [animationLoaded, setAnimationLoaded] = useState(false);
+function ShoppingListHero({ loading }: { loading: boolean }) {
+  if (loading) preload(heroImage, { as: "image", fetchPriority: "low" });
 
-  useEffect(() => {
-    const timeoutId = setTimeout(() => setShowAnimation(true), 500);
-    return () => clearTimeout(timeoutId);
-  }, []);
+  const image = loading ? loadingAnimation : heroImage;
 
   return (
     <>
-      <p role="status" className="sr-only">Loading shopping list…</p>
-      <picture
-        className={`absolute inset-0 bg-background motion-safe:transition-opacity motion-safe:duration-200 ${showAnimation && animationLoaded ? "opacity-100" : "opacity-0"}`}
-      >
-        <source media="(prefers-reduced-motion: no-preference)" srcSet={loadingAnimation} />
-        <img
-          src={heroImage}
-          alt=""
-          className="size-full object-contain"
-          fetchPriority="low"
-          onLoad={() => setAnimationLoaded(true)}
-        />
-      </picture>
+      <img key={image} src={image} alt="" width="300" height="234" className="aspect-[50/39] object-contain" />
+      {loading && <p role="status" className="sr-only">Loading shopping list…</p>}
     </>
-  );
-}
-
-function ShoppingListHero({ loading }: { loading: boolean }) {
-  return (
-    <div className="relative w-[300px] max-w-full">
-      <img src={heroImage} alt="" width="300" height="234" />
-      {loading && <ShoppingListLoading />}
-    </div>
   );
 }
 
