@@ -32,6 +32,6 @@ Create a Convex project. In Vercel, configure two sensitive values for `CONVEX_D
 | Production | Production deploy key from the Convex production deployment |
 | Preview | Preview deploy key from the Convex project settings |
 
-Enable Vercel's system environment variables so the build receives `VERCEL_ENV`. The checked-in build command deploys the Convex functions and gives Vite the public URL for that deployment. PR previews reuse a separate Convex deployment named `shopping-list-preview`. A preview without a key displays a configuration message. See the [Convex Vercel deployment guide](https://docs.convex.dev/production/hosting/vercel).
+Enable Vercel's system environment variables so the build receives `VERCEL_ENV`. The checked-in build command deploys the Convex functions and gives Vite the public URL for that deployment. PR previews reuse a separate Convex deployment named `shopping-list-preview`. A preview without a key builds without a Convex URL and shows a blank page. See the [Convex Vercel deployment guide](https://docs.convex.dev/production/hosting/vercel).
 
 The app keeps the existing shared-list access model. Anyone who can reach the public Convex functions can read or edit that deployment's list.

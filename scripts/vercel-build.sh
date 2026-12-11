@@ -4,8 +4,7 @@ set -eu
 case "${VERCEL_ENV:-}" in
   preview)
     if [ -z "${CONVEX_DEPLOY_KEY:-}" ]; then
-      # Serve the preview configuration message without connecting to any list.
-      VITE_CONVEX_URL='' VITE_LIST_PREVIEW=true npm run build
+      VITE_CONVEX_URL='' npm run build
       exit
     fi
     set -- --preview-name shopping-list-preview
