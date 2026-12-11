@@ -136,10 +136,13 @@ function AddItemForm({ onAdd }: { onAdd: (item: string) => void }) {
 
 const listQuery = { names: { query: api.items.list, args: {} } };
 
-export function Items() {
+export function Items({ releaseStartupWatch }: { releaseStartupWatch: () => void }) {
   const [actionError, setActionError] = useState<string>();
   const { confetti } = useEmojiParticles();
   const result = useQueries(listQuery).names;
+  useEffect(() => {
+    releaseStartupWatch();
+  }, [releaseStartupWatch]);
   const names: string[] | undefined = result instanceof Error ? undefined : result;
   const items = useMemo(() => names?.toSorted((a, b) => a.localeCompare(b)), [names]);
   const addItem = useMutation(api.items.add).withOptimisticUpdate((store, { name }) => {
