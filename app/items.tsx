@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { foodEmojis, getRandomFoodEmoji } from "./foodEmojis";
 import { isValidNormalizedItem, normalizeItemInput } from "@/lib/itemValidation";
 import { useEmojiParticles } from "@/components/emoji-particles/emoji-particles";
+import heroImage from "./assets/aac829889e740dbeece2cf04649f2a46-fotor-bg-remover-20230506134539.png";
 
 const itemLayoutTransition = {
   layout: { duration: 0.22, ease: "easeOut" },
@@ -59,12 +60,11 @@ function ShoppingListButton({
       />
       {onNativeTap && (
         // A direct tap lets the native switch provide the system haptic.
-        // The button remains the keyboard and assistive technology control.
+        // Keep the invisible overlay out of the tab order to avoid a second focus stop.
         <input
           ref={enableNativeSwitch}
           type="checkbox"
           hidden
-          aria-hidden="true"
           tabIndex={-1}
           className="absolute inset-0 z-10 m-0 size-full cursor-pointer appearance-auto opacity-0 [clip-path:inset(0_round_var(--radius-base))]"
           onInput={onNativeTap}
@@ -140,11 +140,14 @@ export function Items() {
   }
 
   if (result instanceof Error) {
-    return <p role="alert">Couldn't load the shopping list. Check the Convex deployment.</p>;
+    return <p>Couldn't load the shopping list. Check the Convex deployment.</p>;
   }
+
+  if (items === undefined) return null;
 
   return (
     <>
+      <img src={heroImage} width="300" height="300" />
       <form
         className="w-full flex flex-col gap-5"
         onSubmit={(e) => {
@@ -166,10 +169,9 @@ export function Items() {
           Add to cart
         </ShoppingListButton>
       </form>
-      {items === undefined && <p role="status">Loading shopping list…</p>}
-      {actionError && <p role="alert">{actionError}</p>}
+      {actionError && <p>{actionError}</p>}
       <div className="flex gap-5 flex-wrap" onClickCapture={preventAmbiguousItemClick}>
-        {items?.map((item) => (
+        {items.map((item) => (
           <motion.div
             key={item}
             className="grow"
