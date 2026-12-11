@@ -55,8 +55,7 @@ function ShoppingListButton({
     <div className="group relative">
       <Button
         {...props}
-        size="xl"
-        className="w-full group-active:translate-x-boxShadowX group-active:translate-y-boxShadowY group-active:shadow-none"
+        className="h-15 w-full px-8 text-base group-active:translate-x-boxShadowX group-active:translate-y-boxShadowY group-active:shadow-none"
       />
       {onNativeTap && (
         // A direct tap lets the native switch provide the system haptic.
@@ -158,7 +157,7 @@ export function Items() {
         <Input
           type="text"
           placeholder={placeholderEmoji}
-          className="w-full text-center placeholder:text-xl focus:placeholder:text-transparent"
+          className="h-15 w-full text-center text-base placeholder:text-xl focus:placeholder:text-transparent"
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
         />
