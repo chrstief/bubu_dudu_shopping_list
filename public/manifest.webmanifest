@@ -1,8 +1,8 @@
 {
   "name": "Bubu Dudu Shopping List",
   "short_name": "Bubu Dudu Shopping List",
-  "theme_color": "oklch(93.37% 0.0339 12.05)",
-  "background_color": "oklch(93.37% 0.0339 12.05)",
+  "theme_color": "#ffe0e3",
+  "background_color": "#ffe0e3",
   "display": "standalone",
   "start_url": "/",
   "icons": [
