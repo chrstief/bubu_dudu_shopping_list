@@ -173,10 +173,6 @@ export function Items() {
     mutateItem(item, "delete");
   }
 
-  if (result instanceof Error) {
-    return <p>Couldn't load the shopping list. Check the Convex deployment.</p>;
-  }
-
   if (items === undefined) return null;
 
   return (
