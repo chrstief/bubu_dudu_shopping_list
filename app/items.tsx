@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { foodEmojis, getRandomFoodEmoji } from "./foodEmojis";
 import { isValidNormalizedItem, normalizeItemInput } from "@/lib/itemValidation";
 import { useEmojiParticles } from "@/components/emoji-particles/emoji-particles";
+import heroImage from "./assets/aac829889e740dbeece2cf04649f2a46-fotor-bg-remover-20230506134539.png";
+import loadingAnimation from "./assets/shopping-cart-loading.gif";
 
 const itemLayoutTransition = {
   layout: { duration: 0.22, ease: "easeOut" },
@@ -70,6 +72,43 @@ function ShoppingListButton({
           onInput={onNativeTap}
         />
       )}
+    </div>
+  );
+}
+
+function ShoppingListLoading() {
+  const [showAnimation, setShowAnimation] = useState(false);
+  const [animationLoaded, setAnimationLoaded] = useState(false);
+
+  useEffect(() => {
+    const timeoutId = setTimeout(() => setShowAnimation(true), 500);
+    return () => clearTimeout(timeoutId);
+  }, []);
+
+  return (
+    <>
+      <p role="status" className="sr-only">Loading shopping list…</p>
+      <picture
+        className={`absolute inset-0 bg-background motion-safe:transition-opacity motion-safe:duration-200 ${showAnimation && animationLoaded ? "opacity-100" : "opacity-0"}`}
+      >
+        <source media="(prefers-reduced-motion: no-preference)" srcSet={loadingAnimation} />
+        <img
+          src={heroImage}
+          alt=""
+          className="size-full object-contain"
+          fetchPriority="low"
+          onLoad={() => setAnimationLoaded(true)}
+        />
+      </picture>
+    </>
+  );
+}
+
+function ShoppingListHero({ loading }: { loading: boolean }) {
+  return (
+    <div className="relative w-[300px] max-w-full">
+      <img src={heroImage} alt="" width="300" height="234" />
+      {loading && <ShoppingListLoading />}
     </div>
   );
 }
@@ -139,12 +178,20 @@ export function Items() {
     mutateItem(item, "delete");
   }
 
-  if (result instanceof Error) {
-    return <p role="alert">Couldn't load the shopping list. Check the Convex deployment.</p>;
+  if (items === undefined) {
+    return (
+      <>
+        <ShoppingListHero loading={result === undefined} />
+        {result instanceof Error && (
+          <p role="alert">Couldn't load the shopping list. Check the Convex deployment.</p>
+        )}
+      </>
+    );
   }
 
   return (
     <>
+      <ShoppingListHero loading={false} />
       <form
         className="w-full flex flex-col gap-5"
         onSubmit={(e) => {
@@ -166,10 +213,9 @@ export function Items() {
           Add to cart
         </ShoppingListButton>
       </form>
-      {items === undefined && <p role="status">Loading shopping list…</p>}
       {actionError && <p role="alert">{actionError}</p>}
       <div className="flex gap-5 flex-wrap" onClickCapture={preventAmbiguousItemClick}>
-        {items?.map((item) => (
+        {items.map((item) => (
           <motion.div
             key={item}
             className="grow"
