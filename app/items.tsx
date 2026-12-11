@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { foodEmojis, getRandomFoodEmoji } from "./foodEmojis";
 import { isValidNormalizedItem, normalizeItemInput } from "@/lib/itemValidation";
 import { useEmojiParticles } from "@/components/emoji-particles/emoji-particles";
+import heroImage from "./assets/aac829889e740dbeece2cf04649f2a46-fotor-bg-remover-20230506134539.png";
 
 const itemLayoutTransition = {
   layout: { duration: 0.22, ease: "easeOut" },
@@ -143,8 +144,13 @@ export function Items() {
     return <p role="alert">Couldn't load the shopping list. Check the Convex deployment.</p>;
   }
 
+  if (items === undefined) {
+    return <p className="sr-only" role="status">Loading shopping list…</p>;
+  }
+
   return (
     <>
+      <img src={heroImage} alt="" width="300" height="300" />
       <form
         className="w-full flex flex-col gap-5"
         onSubmit={(e) => {
@@ -166,10 +172,9 @@ export function Items() {
           Add to cart
         </ShoppingListButton>
       </form>
-      {items === undefined && <p role="status">Loading shopping list…</p>}
       {actionError && <p role="alert">{actionError}</p>}
       <div className="flex gap-5 flex-wrap" onClickCapture={preventAmbiguousItemClick}>
-        {items?.map((item) => (
+        {items.map((item) => (
           <motion.div
             key={item}
             className="grow"
