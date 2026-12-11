@@ -21,5 +21,5 @@ if (url) {
   const message = import.meta.env.VITE_LIST_PREVIEW === "true"
     ? "Preview shopping list unavailable. Set the preview Convex deploy key in Vercel."
     : "Shopping list unavailable. Configure VITE_CONVEX_URL.";
-  root.render(<p role="alert" className="mx-auto my-14 max-w-sm px-4">{message}</p>);
+  root.render(<p className="mx-auto my-14 max-w-sm px-4">{message}</p>);
 }
