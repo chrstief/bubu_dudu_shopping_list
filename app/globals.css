@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 
 :root {
+  --background: #ffe0e3;
   --secondary-background: oklch(100% 0 0);
   --foreground: oklch(0% 0 0);
   --main-foreground: oklch(0% 0 0);
