@@ -13,7 +13,8 @@ import { Button } from "@/components/ui/button";
 import { foodEmojis, getRandomFoodEmoji } from "./foodEmojis";
 import { isValidNormalizedItem, normalizeItemInput } from "@/lib/itemValidation";
 import { useEmojiParticles } from "@/components/emoji-particles/emoji-particles";
-import heroImage from "./assets/aac829889e740dbeece2cf04649f2a46-fotor-bg-remover-20230506134539.png";
+import hero300 from "./assets/shopping-list-hero-300.webp";
+import hero500 from "./assets/shopping-list-hero-500.webp";
 
 const itemLayoutTransition = {
   layout: { duration: 0.22, ease: "easeOut" },
@@ -146,7 +147,14 @@ export function Items() {
 
   return (
     <>
-      <img src={heroImage} width="300" height="300" />
+      <img
+        alt=""
+        width={300}
+        height={234}
+        sizes="(max-width: 332px) calc(100vw - 2rem), 300px"
+        srcSet={`${hero300} 300w, ${hero500} 500w`}
+        src={hero500}
+      />
       <form
         className="w-full flex flex-col gap-5"
         onSubmit={(e) => {
